@@ -42,12 +42,12 @@ def main() -> None:
     try:
         functions = read_json_func(args.functions_definition)
         prompts = read_json_prompt(args.input)
-    except FileNotFoundError as exc:
-        sys.exit(f'ERROR - file not found: {exc.filename}')
-    except json.JSONDecodeError as exc:
-        sys.exit(f'ERROR - invalid JSON: {exc}')
-    except ValidationError as exc:
-        sys.exit(f'ERROR - invalid input structure:\n{exc}')
+    except FileNotFoundError:
+        sys.exit("ERROR - file not found")
+    except json.JSONDecodeError:
+        sys.exit('ERROR - invalid JSON:')
+    except ValidationError:
+        sys.exit('ERROR - invalid input structure')
 
     if not functions:
         sys.exit('ERROR - no functions defined in the definition file')
@@ -85,4 +85,7 @@ def main() -> None:
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except ValueError:
+        sys.exit("error")

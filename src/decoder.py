@@ -121,11 +121,12 @@ def generate_number(
 
     if not np.isfinite(value):
         raise ValueError("The generated number is not finite.")
-    if integer and not value.is_integer():
-        raise ValueError("An integer argument was expected.")
-    if value.is_integer():
+    if integer:
+        if not value.is_integer():
+            raise ValueError("INT expected")
         return int(value), generated
-    return value, generated
+    return float(value), generated
+    
 
 
 def _quoted_values(prompt: str) -> list[str]:
