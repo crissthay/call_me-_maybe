@@ -1,7 +1,7 @@
 """Read and validate the two JSON input files."""
 import json
 from pathlib import Path
-
+from typing import cast
 from pydantic import TypeAdapter
 
 from .classes import Function, PromptTest
@@ -18,7 +18,10 @@ def read_json_func(json_path: str | Path) -> list[Function]:
     """
     with open(json_path, 'r', encoding='utf-8') as arch:
         lists = json.load(arch)
-    return TypeAdapter(list[Function]).validate_python(lists)
+    return cast(
+        list[Function],
+        TypeAdapter(list[Function]).validate_python(lists)
+        )
 
 
 def read_json_prompt(json_path: str | Path) -> list[PromptTest]:
@@ -32,4 +35,7 @@ def read_json_prompt(json_path: str | Path) -> list[PromptTest]:
     """
     with open(json_path, 'r', encoding='utf-8') as arch:
         lists = json.load(arch)
-    return TypeAdapter(list[PromptTest]).validate_python(lists)
+    return cast(
+        list[PromptTest],
+        TypeAdapter(list[PromptTest]).validate_python(lists)
+        )

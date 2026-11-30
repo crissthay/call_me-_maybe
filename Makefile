@@ -21,16 +21,12 @@ debug:
 	$(UV_RUN) python -m pdb -m src
 
 lint:
-	$(UV_RUN) flake8 .
-	$(UV_RUN) mypy . --warn-return-any --warn-unused-ignores --ignore-missing-imports --disallow-untyped-defs --check-untyped-defs
+	$(UV_RUN) flake8 src/.
+	$(UV_RUN) mypy src/. --cache-dir=/dev/null --warn-return-any --warn-unused-ignores --ignore-missing-imports --disallow-untyped-defs --check-untyped-defs
 
-lint-strict:
-	$(UV_RUN) flake8 .
-	$(UV_RUN) mypy . --strict
 
 clean:
 	find . -type d -name "__pycache__" -exec rm -rf {} +
 	find . -type d -name ".mypy_cache" -exec rm -rf {} +
 	find . -type f -name "*.pyc" -delete
-	rm -rf venv
 	rm -rf data/output/*

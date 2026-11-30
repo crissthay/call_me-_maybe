@@ -2,7 +2,7 @@
 
 import json
 import re
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 
@@ -15,7 +15,10 @@ MAX_NUMBER_TOKENS = 16
 def load_vocab(path: str) -> dict[str, int]:
     """Load the model vocabulary from its JSON file."""
     with open(path, encoding="utf-8") as file:
-        return json.load(file)
+        return cast(
+            dict[str, int],
+            json.load(file)
+        )
 
 
 def build_token_sets(vocab: dict[str, int]) -> TokenSets:
@@ -33,7 +36,11 @@ def build_token_sets(vocab: dict[str, int]) -> TokenSets:
             stop_ids.append(token_id)
         elif clean and all(char in "0123456789.-" for char in clean):
             number_ids.append(token_id)
-        elif clean.isprintable() and '"' not in clean and not token.startswith("<|"):
+        elif (
+            clean.isprintable() and '"'
+            not in clean
+            and not token.startswith("<|")
+        ):
             string_ids.append(token_id)
 
     return TokenSets(
@@ -46,7 +53,10 @@ def build_token_sets(vocab: dict[str, int]) -> TokenSets:
 
 def encode_ids(model: Any, text: str) -> list[int]:
     """Encode text with the tokenizer exposed by the model."""
-    return model.encode(text)[0].tolist()
+    return cast(
+        list[int],
+        model.encode(text)[0].tolist()
+    )
 
 
 def best_allowed(logits: list[float], allowed_ids: list[int]) -> int:
@@ -126,7 +136,6 @@ def generate_number(
             raise ValueError("INT expected")
         return int(value), generated
     return float(value), generated
-    
 
 
 def _quoted_values(prompt: str) -> list[str]:
@@ -152,7 +161,8 @@ def _string_candidates(prompt: str, parameter: str) -> list[str]:
         candidates = [r"\d+", "[aeiouAEIOU]", r"\w+", ".*"]
         for word in words:
             if len(word) > 1:
-                candidates.extend((re.escape(word), r"\b" + re.escape(word) + r"\b"))
+                candidates.extend(
+                    (re.escape(word), r"\b" + re.escape(word) + r"\b"))
     elif parameter == "replacement":
         candidates = quoted + words
         if re.search(r"\basterisks?\b", prompt, flags=re.IGNORECASE):
@@ -172,11 +182,17 @@ def generate_string(
 ) -> tuple[str, list[int]]:
     """Select a string candidate instead of free-running generation."""
     if not token_sets.quote_ids:
-        raise ValueError('The vocabulary has no standalone double-quote token.')
+        raise ValueError(
+            'The vocabulary has no standalone'
+            'double-quote token.'
+        )
 
     values = _string_candidates(prompt, parameter)
     if not values:
-        raise ValueError(f"No candidate text found for parameter {parameter!r}.")
+        raise ValueError(
+            f"No candidate text"
+            f"found for parameter {parameter!r}."
+        )
 
     quote_ids = encode_ids(model, '"')
     if not quote_ids:
@@ -249,6 +265,8 @@ def resolve_prompt(
     arguments: dict[str, Any] = {}
 
     for index, (name, details) in enumerate(function.parameters.items()):
+        value: str | float | int | bool
+        generated: list[int]
         if index:
             context += encode_ids(model, ',"')
         context += encode_ids(model, name + '":')

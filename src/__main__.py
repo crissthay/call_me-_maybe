@@ -10,7 +10,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from llm_sdk.llm_sdk import Small_LLM_Model  # type: ignore[attr-defined]
+from llm_sdk.llm_sdk import Small_LLM_Model
 
 from .classes import FunctionCallResult
 from .decoder import build_token_sets, load_vocab, resolve_prompt
@@ -36,7 +36,11 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
-    """Load inputs, run the model on every prompt, write the output."""
+    """Load inputs,
+    run the model--warn-return-any --warn-unused-ignores
+    --ignore-missing-imports
+    --disallow-untyped-defs --check-untyped-defs on every
+    prompt, write the output."""
     args = parse_args()
 
     try:
@@ -85,7 +89,4 @@ def main() -> None:
 
 
 if __name__ == '__main__':
-    try:
-        main()
-    except ValueError:
-        sys.exit("error")
+    main()
