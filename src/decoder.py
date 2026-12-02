@@ -246,7 +246,10 @@ def resolve_prompt(
     prompt: str,
 ) -> FunctionCallResult:
     """Choose a function and construct its typed arguments."""
-    del vocab  # The vocabulary is already represented by token_sets.
+    del vocab
+
+    if not prompt.strip():
+        raise ValueError("The prompt cannot be empty.")
 
     context = encode_ids(model, build_context(functions, prompt))
     function_sequences = [encode_ids(model, item.name) for item in functions]
@@ -258,7 +261,7 @@ def resolve_prompt(
         None,
     )
     if function is None:
-        raise ValueError(f"Unknown function selected: {function_name!r}")
+        raise ValueError("Unknown function selected.")
 
     context += selected_function
     context += encode_ids(model, '\n{"')
@@ -267,6 +270,7 @@ def resolve_prompt(
     for index, (name, details) in enumerate(function.parameters.items()):
         value: str | float | int | bool
         generated: list[int]
+
         if index:
             context += encode_ids(model, ',"')
         context += encode_ids(model, name + '":')
