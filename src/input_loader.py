@@ -1,7 +1,7 @@
 """Read and validate the two JSON input files."""
 import json
 from pathlib import Path
-from typing import cast
+from typing import cast, Any
 from pydantic import TypeAdapter
 
 from .classes import Function, PromptTest
@@ -17,7 +17,7 @@ def read_json_func(json_path: str | Path) -> list[Function]:
         The list of validated Function objects.
     """
     with open(json_path, 'r', encoding='utf-8') as arch:
-        lists = json.load(arch)
+        lists = json.load(arch, object_pairs_hook=reject_duplicates)
     return cast(
         list[Function],
         TypeAdapter(list[Function]).validate_python(lists)
@@ -39,3 +39,18 @@ def read_json_prompt(json_path: str | Path) -> list[PromptTest]:
         list[PromptTest],
         TypeAdapter(list[PromptTest]).validate_python(lists)
         )
+
+
+def reject_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+
+    for key, value in pairs:
+        if key in result:
+            raise json.JSONDecodeError(
+                f"Duplicate key: {key}",
+                "functions_definition.json",
+                0
+            )
+        result[key] = value
+
+    return result

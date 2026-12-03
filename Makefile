@@ -1,5 +1,5 @@
 UV         := $(HOME)/.local/bin/uv
-PYTHON     := 3.11
+PYTHON     := 3.10
 SGOINFRE   := $(shell [ -d /sgoinfre/$(USER) ] && echo /sgoinfre/$(USER) || echo $(HOME))
 VENV_DIR   := $(SGOINFRE)/venv
 
