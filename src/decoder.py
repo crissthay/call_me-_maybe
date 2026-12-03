@@ -1,5 +1,3 @@
-"""Constrained function-call decoding and argument extraction."""
-
 import json
 import re
 from typing import Any, cast
@@ -13,7 +11,14 @@ MAX_NUMBER_TOKENS = 16
 
 
 def load_vocab(path: str) -> dict[str, int]:
-    """Load the model vocabulary from its JSON file."""
+    """Load the model vocabulary from a JSON file.
+
+    Args:
+        path: Path to the vocabulary JSON file.
+
+    Returns:
+        A dictionary mapping each token to its corresponding ID.
+    """
     with open(path, encoding="utf-8") as file:
         return cast(
             dict[str, int],
@@ -22,7 +27,16 @@ def load_vocab(path: str) -> dict[str, int]:
 
 
 def build_token_sets(vocab: dict[str, int]) -> TokenSets:
-    """Build reusable groups of token IDs."""
+    """Group token IDs according to their content.
+
+    Tokens are separated into numbers, strings, quotes and delimiters.
+
+    Args:
+        vocab: Dictionary mapping each token to its corresponding ID.
+
+    Returns:
+        A TokenSets object containing the different groups of token IDs.
+    """
     number_ids: list[int] = []
     string_ids: list[int] = []
     quote_ids: list[int] = []
@@ -52,7 +66,15 @@ def build_token_sets(vocab: dict[str, int]) -> TokenSets:
 
 
 def encode_ids(model: Any, text: str) -> list[int]:
-    """Encode text with the tokenizer exposed by the model."""
+    """Convert text into a sequence of token IDs.
+
+    Args:
+        model: Language model that provides the tokenizer.
+        text: Text to be converted into tokens.
+
+    Returns:
+        A list containing the token IDs corresponding to the text.
+    """
     return cast(
         list[int],
         model.encode(text)[0].tolist()
@@ -60,9 +82,21 @@ def encode_ids(model: Any, text: str) -> list[int]:
 
 
 def best_allowed(logits: list[float], allowed_ids: list[int]) -> int:
-    """Return the highest-logit token among permitted token IDs."""
+    """Select the permitted token with the highest logit.
+
+    Args:
+        logits: Logit scores produced by the model.
+        allowed_ids: IDs of the tokens that are allowed to be selected.
+
+    Returns:
+        The ID of the permitted token with the highest logit.
+
+    Raises:
+        ValueError: If there are no permitted tokens.
+    """
     if not allowed_ids:
         raise ValueError("There are no permitted tokens.")
+
     scores = np.asarray(logits)
     ids = np.asarray(allowed_ids, dtype=int)
     return int(ids[np.argmax(scores[ids])])
@@ -73,7 +107,23 @@ def select_sequence(
     context: list[int],
     candidates: list[list[int]],
 ) -> list[int]:
-    """Select one complete candidate sequence using constrained decoding."""
+    """Select a complete candidate sequence using constrained decoding.
+
+    At each step, the model selects a token from the ones allowed by
+    the available candidates. Candidates that do not match the
+    generated sequence are removed.
+
+    Args:
+        model: Language model used to obtain the logits.
+        context: Token IDs representing the current context.
+        candidates: Candidate sequences that can be selected.
+
+    Returns:
+        The token ID sequence corresponding to the selected candidate.
+
+    Raises:
+        ValueError: If the model cannot select a valid candidate.
+    """
     remaining = [sequence for sequence in candidates if sequence]
     generated: list[int] = []
 
@@ -106,7 +156,24 @@ def generate_number(
     token_sets: TokenSets,
     integer: bool = False,
 ) -> tuple[int | float, list[int]]:
-    """Generate a numeric argument with restricted vocabulary tokens."""
+    """Generate a numeric argument using restricted token IDs.
+
+    Generation is limited to numeric tokens and stops when a delimiter
+    is selected or the maximum number of tokens is reached.
+
+    Args:
+        model: Language model used to obtain the logits.
+        context: Token IDs representing the current context.
+        token_sets: Groups of available token IDs.
+        integer: Whether the result must be an integer.
+
+    Returns:
+        A tuple containing the generated numeric value and its token IDs.
+
+    Raises:
+        ValueError: If the generated value is invalid or does not match
+            the expected numeric type.
+    """
     generated: list[int] = []
 
     for _ in range(MAX_NUMBER_TOKENS):
@@ -131,27 +198,51 @@ def generate_number(
 
     if not np.isfinite(value):
         raise ValueError("The generated number is not finite.")
+
     if integer:
         if not value.is_integer():
             raise ValueError("INT expected")
         return int(value), generated
+
     return float(value), generated
 
 
 def _quoted_values(prompt: str) -> list[str]:
-    """Return text enclosed in matching single or double quotes."""
+    """Extract values enclosed in single or double quotes.
+
+    Args:
+        prompt: User's request.
+
+    Returns:
+        A list of extracted values without duplicates.
+    """
     matches = re.findall(r'"([^"]*)"|\'([^\']*)\'', prompt)
     values = [double if double else single for double, single in matches]
     return list(dict.fromkeys(values))
 
 
 def _word_values(prompt: str) -> list[str]:
-    """Return distinct word-like values from the request."""
+    """Extract words and alphanumeric values from the request.
+
+    Args:
+        prompt: User's request.
+
+    Returns:
+        A list of extracted words without duplicates.
+    """
     return list(dict.fromkeys(re.findall(r"[A-Za-z0-9_]+", prompt)))
 
 
 def _string_candidates(prompt: str, parameter: str) -> list[str]:
-    """Build literal candidates; constrained decoding chooses between them."""
+    """Build possible string values based on the prompt and parameter.
+
+    Args:
+        prompt: User's request.
+        parameter: Name of the function parameter.
+
+    Returns:
+        A list of possible string values without duplicates or empty strings.
+    """
     quoted = _quoted_values(prompt)
     words = _word_values(prompt)
 
@@ -180,7 +271,21 @@ def generate_string(
     parameter: str,
     token_sets: TokenSets,
 ) -> tuple[str, list[int]]:
-    """Select a string candidate instead of free-running generation."""
+    """Select a string candidate instead of generating free-form text.
+
+    Args:
+        model: Language model used to obtain the logits.
+        context: Token IDs representing the current context.
+        prompt: User's request.
+        parameter: Name of the function parameter.
+        token_sets: Groups of available token IDs.
+
+    Returns:
+        A tuple containing the selected string and its token IDs.
+
+    Raises:
+        ValueError: If no valid string candidate or quote token is available.
+    """
     if not token_sets.quote_ids:
         raise ValueError(
             'The vocabulary has no standalone'
@@ -204,22 +309,53 @@ def generate_string(
     for value, sequence in zip(values, sequences):
         if selected == sequence:
             return value, selected
+
     raise ValueError("Selected string did not match a candidate.")
 
 
-def generate_boolean(model: Any, context: list[int]) -> tuple[bool, list[int]]:
-    """Select either true or false using constrained decoding."""
+def generate_boolean(
+    model: Any,
+    context: list[int],
+) -> tuple[bool, list[int]]:
+    """Select a boolean value using constrained decoding.
+
+    The model chooses between the two available values: true and false.
+
+    Args:
+        model: Language model used to obtain the logits.
+        context: Token IDs representing the current context.
+
+    Returns:
+        A tuple containing the selected boolean value and its token IDs.
+
+    Raises:
+        ValueError: If the selected value is not a valid boolean.
+    """
     options = [encode_ids(model, "true"), encode_ids(model, "false")]
     selected = select_sequence(model, context, options)
     decoded = model.decode(selected).strip()
+
     if decoded not in ("true", "false"):
         raise ValueError("The model generated an invalid boolean.")
+
     return decoded == "true", selected
 
 
 def build_context(functions: list[Function], prompt: str) -> str:
-    """Describe available functions and append the user's request."""
+    """Build the context containing the available functions and user request.
+
+    Each function is described with its name, parameters, types and
+    description. The user's request is then added to the context.
+
+    Args:
+        functions: List of available functions.
+        prompt: User's request.
+
+    Returns:
+        A string containing the complete context for the model.
+    """
     descriptions: list[str] = []
+
     for function in functions:
         parameters = ", ".join(
             f"{name}: {details.type}"
@@ -245,7 +381,27 @@ def resolve_prompt(
     functions: list[Function],
     prompt: str,
 ) -> FunctionCallResult:
-    """Choose a function and construct its typed arguments."""
+    """Select the best function and extract its typed arguments.
+
+    First, the model selects the function that best matches the user's
+    request. Then, each argument is generated according to its declared
+    type. The function itself is not executed.
+
+    Args:
+        model: Language model used for function and argument selection.
+        vocab: Model vocabulary mapping tokens to their IDs.
+        token_sets: Groups of available token IDs.
+        functions: List of available function definitions.
+        prompt: User's request.
+
+    Returns:
+        A FunctionCallResult containing the original prompt, selected
+        function name and extracted arguments.
+
+    Raises:
+        ValueError: If the prompt is empty, the selected function is
+            invalid or an argument type is not supported.
+    """
     del vocab
 
     if not prompt.strip():

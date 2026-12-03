@@ -1,25 +1,24 @@
-*This project has been created as part of the 42 curriculum by tmontezu.*
-NAO ESQUECER DE TRADUZIR 
+*This project was created as part of the 42 curriculum by tmontezu.*
 
 # Call-me-maybe
 
 ## Description
 
-Call Me Maybe is a project where, in simple words, we create something like an AI parser.
+Call Me Maybe is a project where, in simple terms, we create something similar to an AI parser.
+
 We use an LLM provided by the subject itself. The project gives us two JSON files: one containing prompts and another containing the available functions.
 
-When the program runs, it must analyse each prompt and choose the function that is most likely to match it.
+When the program runs, it must analyse each prompt and choose the function that best matches the user's request.
+
 The program should not execute the function or provide the actual answer. Its only job is to identify the function that best matches the user's request and extract the required arguments.
 
 ## Instructions
-
-**Testing strategy**
 
 To get started, you only need to use the following commands:
 
 - `make` – Installs all the project dependencies.
 - `make run` – Runs the program. Alternatively, you can use `uv run python -m src`.
-- `make clean` – Cleans up generated files and temporary data.
+- `make clean` – Removes generated files and temporary data.
 
 **Quick start**
 
@@ -57,69 +56,76 @@ You can change the input prompts and function definitions by editing the corresp
 
 **How it works**
 
-The way I approached this problem was by using tokenization. Each word or sentence is represented by tokens, which are converted into numerical IDs.
-Using the LLM, I obtain the logits for each prompt. I do the same for the available function names.
-By comparing the logits of the possible function names, the program can select the function that is most likely to match the user's prompt.
-After selecting the function, the program moves on to extracting its arguments. Depending on the parameter type, it uses constrained decoding to generate valid values, such as strings, numbers or booleans.
-The final result is a JSON containing the original prompt, the selected function and its arguments. The function itself is never executed.
+The approach I used to solve this problem was based on tokenization. Each word or sentence is represented by tokens, which are converted into numerical IDs.
+
+Using the LLM, I obtain the logits for the possible function names. The model uses these scores to select the function that best matches the user's request.
+
+After selecting the function, the program moves on to extracting its arguments. Depending on the parameter type, it uses constrained decoding to select valid values, such as strings, numbers or booleans.
+
+The final result contains the original prompt, the selected function and its arguments in JSON format. The function itself is never executed.
 
 **Tokenization**
 
-Para a tokenização, utilizo `load_vocab()`, que carrega um dicionário que associa cada token a um ID numérico. Depois, através de `encode_ids()`, consigo transformar os prompts e os nomes das funções em sequências de IDs que o modelo consegue processar.
+For tokenization, I use `load_vocab()`, which loads a dictionary that maps each token to a numerical ID. Then, using `encode_ids()`, I can convert the prompts and function names into sequences of IDs that the model can process.
 
 **Algorithm explanation**
 
-O algoritmo começa por receber o prompt do utilizador e as funções disponíveis. Primeiro, cria um contexto com a descrição de cada função, os seus parâmetros e o pedido do utilizador.
+The algorithm starts by receiving the user's prompt and the available functions. First, it builds a context containing the description of each function, its parameters and the user's request.
 
-Depois, utiliza os logits da LLM para escolher a função mais provável entre as opções disponíveis. Para isso, utilizo `select_sequence()`, que compara as sequências de tokens dos nomes das funções e escolhe aquela que tem maior pontuação segundo o modelo.
+Then, it uses the LLM's logits to select the function that best matches the request from the available options. For this, I use `select_sequence()`, which compares the token sequences of the function names and selects one based on the model's logits.
 
-Após escolher a função, o programa começa a extrair os argumentos necessários. Dependendo do tipo de parâmetro, utiliza uma função diferente:
+After selecting the function, the program starts extracting the required arguments. Depending on the parameter type, it uses a different function:
 
-- `generate_string()` para argumentos do tipo string.
-- `generate_number()` para argumentos numéricos.
-- `generate_boolean()` para argumentos booleanos.
+- `generate_string()` for string arguments.
+- `generate_number()` for numeric arguments.
+- `generate_boolean()` for boolean arguments.
 
-Durante este processo, utilizo constrained decoding para limitar os tokens que podem ser escolhidos. Assim, o modelo não pode selecionar qualquer token do vocabulário, apenas aqueles que são permitidos em cada situação.
+During this process, I use constrained decoding to limit which tokens can be selected. This means the model cannot choose just any token from the vocabulary, only the ones allowed at each step.
 
-No final, os argumentos são guardados juntamente com o nome da função e o prompt original, criando o resultado em formato JSON.
+Finally, the arguments are stored together with the function name and the original prompt, creating the result in JSON format.
 
 ## Design decisions
 
-Uma das decisões principais foi utilizar constrained decoding para controlar os tokens gerados pelo modelo.
+One of the main decisions was to use constrained decoding to control the tokens selected by the model.
 
-Também optei por separar a geração dos argumentos conforme o seu tipo. Desta forma, cada tipo de parâmetro tem uma lógica própria, tornando o código mais organizado e fácil de compreender.
+I also decided to separate argument generation according to their types. This way, each parameter type has its own logic, making the code more organised and easier to understand.
 
-Outra decisão foi utilizar os logits da própria LLM para fazer as escolhas, em vez de criar regras fixas baseadas em palavras-chave. Assim, a seleção depende do contexto do pedido e das funções disponíveis.
+Another decision was to use the LLM's own logits to make the selections instead of creating fixed rules based on keywords. This allows the selection to depend on the context of the request and the available functions.
 
-## Performance analysis**
+## Performance analysis
 
-A precisão depende bastante da forma como o utilizador escreve o prompt e da capacidade do modelo de interpretar o pedido.
+The accuracy depends greatly on how the user writes the prompt and on the model's ability to understand the request.
 
-A utilização de constrained decoding ajuda a manter os resultados dentro das opções permitidas e a respeitar os tipos dos argumentos.
+Using constrained decoding helps keep the results within the allowed options and ensures that the arguments follow their expected types.
 
-Em termos de velocidade, o programa precisa de consultar os logits do modelo várias vezes, principalmente quando tem de gerar sequências com vários tokens. Isto pode tornar o processo mais demorado, dependendo do tamanho do prompt e da quantidade de funções disponíveis.
+In terms of speed, the program needs to request the model's logits several times, especially when generating sequences containing multiple tokens. This can make the process slower, depending on the prompt length and the number of available functions.
 
-Apesar das restrições, o programa ainda pode escolher uma função ou um argumento que não corresponde exatamente à intenção do utilizador. Por isso, a validade do formato não significa necessariamente que o resultado esteja semanticamente correto.
+Despite these restrictions, the program can still select a function or an argument that does not exactly match the user's intention. Therefore, a valid output format does not necessarily mean that the result is semantically correct.
 
 ## Challenges faced
 
-Uma das maiores dificuldades foi perceber como trabalhar com os logits e como utilizá-los para escolher os tokens mais adequados.
+One of the biggest challenges was understanding how logits work and how to use them to select the most suitable tokens.
 
-Outra dificuldade foi implementar o constrained decoding, porque era necessário limitar as opções disponíveis sem impedir o modelo de fazer escolhas com base no contexto.
+Another difficulty was implementing constrained decoding, since it was necessary to limit the available options without preventing the model from making context-based decisions.
 
-Também foi um desafio trabalhar com diferentes tipos de argumentos, uma vez que strings, números e booleanos precisam de tratamentos diferentes.
+Working with different argument types was also challenging, as strings, numbers and booleans require different approaches.
 
-Por fim, foi necessário lidar com situações em que o prompt não é muito claro ou não contém informação suficiente para preencher os argumentos.
+Finally, it was necessary to handle situations where the prompt is unclear or does not contain enough information to extract the required arguments.
 
 ## Testing strategy
 
-Para testar o programa, utilizei diferentes prompts e verifiquei se a função escolhida e os argumentos correspondiam ao pedido.
+To test the program, I used different prompts and checked whether the selected function and extracted arguments matched the user's request.
 
-Testei também pedidos mais curtos, pedidos escritos de forma informal e prompts menos claros, para perceber como o modelo reagia em diferentes situações.
+I also tested shorter requests, informal prompts and less clear instructions to understand how the model behaved in different situations.
 
-Além disso, verifiquei se os argumentos devolvidos respeitavam os tipos definidos nas funções e se o resultado final era produzido no formato JSON esperado.
+Additionally, I checked whether the returned arguments matched the types defined in the function definitions and whether the final result was produced in the expected JSON format.
+
+## Resources
+
+https://youtu.be/6E-0aLxMRl4?si=vYAPZm-
+https://youtu.be/nKSk_TiR8YA?si=OlZAOCdwpZcVXXWS
+https://youtu.be/dqTZCknuctk?si=4HzP_j4AxaDt_xdV
+https://youtu.be/pySn79FoChE?si=4fv7lJSb4w8dO6z8
 
 
-## Resources  
-
-https://youtu.be/6E-0aLxMRl4?si=vYAPZm- 
+AI used for translation and linguistic correction of README files and docstrings, as well as for help and documentation regarding LLMs.
