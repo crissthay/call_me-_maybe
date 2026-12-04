@@ -30,7 +30,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         '--output', type=Path,
-        default=Path('data/output/function_calling_results.json'),
+        default=Path('data/output/function_calls.json'),
     )
     return parser.parse_args()
 
